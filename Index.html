@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Asteroid Subsurface Mapping System</title>
+    <style>
+        :root { --deep: #050b18; --panel: #101420; --neon: #00f2ff; --white: #ffffff; --warn: #ff0055; }
+        body { background: var(--deep); color: var(--neon); font-family: 'JetBrains Mono', monospace; margin: 0; overflow: hidden; height: 100vh; }
+        
+        .view { display: none; height: 100vh; width: 100vw; flex-direction: column; }
+        .view.active { display: flex; }
+
+        /* HOME SCREEN */
+        #home-view { align-items: center; justify-content: center; text-align: center; }
+        .hero-title { font-size: 2rem; color: var(--white); text-transform: uppercase; letter-spacing: 6px; margin: 20px 0; }
+        .go-btn { padding: 20px 60px; background: transparent; border: 2px solid var(--neon); color: var(--neon); cursor: pointer; letter-spacing: 4px; font-weight: bold; transition: 0.3s; }
+        .go-btn:hover { background: var(--neon); color: var(--deep); box-shadow: 0 0 30px var(--neon); }
+
+        /* CATALOG SIDEBAR */
+        #catalog-view { flex-direction: row !important; }
+        #sidebar { width: 400px; background: var(--panel); border-right: 1px solid var(--neon); display: flex; flex-direction: column; }
+        
+        .sidebar-nav { padding: 10px; border-bottom: 1px solid var(--neon); background: rgba(0,0,0,0.3); }
+        .exit-btn { width: 100%; padding: 8px; background: transparent; border: 1px solid var(--warn); color: var(--warn); cursor: pointer; font-family: inherit; font-size: 0.7rem; }
+        
+        #search-box { padding: 15px; background: #000; border: none; border-bottom: 1px solid var(--neon); color: var(--white); outline: none; width: 100%; box-sizing: border-box; font-family: inherit; }
+        #viewport { flex-grow: 1; overflow-y: auto; position: relative; }
+        #spacer { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; height: 65000000px; }
+        #content-sink { position: absolute; top: 0; left: 0; width: 100%; }
+        
+        .ast-item { height: 50px; padding: 0 15px; border-bottom: 1px solid rgba(0, 242, 255, 0.05); cursor: pointer; display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; }
+        .ast-item:hover { background: rgba(0, 242, 255, 0.1); color: var(--white); }
+
+        /* ANALYSIS VIEW */
+        #analysis-view { overflow-y: auto; padding: 40px; background: #000; }
+        .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+        .card { background: var(--panel); border-left: 4px solid var(--neon); padding: 20px; }
+        .label { color: var(--white); font-size: 0.7rem; opacity: 0.5; display: block; margin-bottom: 5px; }
+        .val { font-size: 1.8rem; font-weight: bold; color: #fff; }
+        
+        #radiographFrame { border: 2px solid var(--neon); padding: 30px; margin: 20px auto; max-width: 800px; background: #0b0f1a; position: relative; }
+        canvas { display: block; margin: 0 auto; max-width: 100%; border: 1px solid rgba(0, 242, 255, 0.1); }
+        
+        .assay { color: var(--white); line-height: 1.8; text-align: justify; max-width: 800px; margin: 0 auto; padding-bottom: 50px; }
+        .btn-group { display: flex; gap: 15px; margin-top: 30px; }
+        .nav-btn { flex: 1; padding: 15px; cursor: pointer; font-weight: bold; font-family: inherit; }
+        .primary { background: var(--neon); border: none; color: var(--deep); }
+        .secondary { background: transparent; border: 1px solid var(--neon); color: var(--neon); }
+    </style>
+</head>
+<body>
+
+    <div id="home-view" class="view active">
+        <div>
+            <svg viewBox="0 0 200 200" width="140" style="margin-bottom:20px;">
+                <circle cx="100" cy="100" r="90" fill="none" stroke="#00f2ff" stroke-width="2"/>
+                <path d="M30 110 L 170 110" stroke="#ff0055" stroke-width="2"/>
+                <circle cx="100" cy="75" r="25" fill="#111" stroke="#fff"/>
+            </svg>
+            <h1 class="hero-title">1.3M OBJECT MAPPING SYSTEM</h1>
+            <button class="go-btn" onclick="openCatalog()">INITIALIZE SYSTEM</button>
+        </div>
+    </div>
+
+    <div id="catalog-view" class="view">
+        <aside id="sidebar">
+            <div class="sidebar-nav">
+                <button class="exit-btn" onclick="showView('home')">[ EXIT_TO_MAIN_TERMINAL ]</button>
+            </div>
+            <input type="text" id="search-box" placeholder="SEARCH 1,300,000+ TARGETS..." oninput="renderVirtual()">
+            <div id="viewport" onscroll="renderVirtual()">
+                <div id="spacer"></div>
+                <div id="content-sink"></div>
+            </div>
+            <div id="status" style="padding:10px; font-size:0.6rem; border-top:1px solid var(--neon);">SYSTEM_SYNCED: 1,300,000</div>
+        </aside>
+        <div style="flex-grow:1; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0.1;">
+            <div style="font-size:3rem; letter-spacing:15px;">STREAM_ACTIVE</div>
+            <div style="font-size:1.5rem;">1,300,000_OBJECTS</div>
+        </div>
+    </div>
+
+    <div id="analysis-view" class="view">
+        <h1 id="target-name" style="color:#fff; text-transform: uppercase; letter-spacing: 2px;">--</h1>
+        
+        <div class="report-grid">
+            <div class="card"><span class="label">REGOLITH_DEPTH</span><span id="thick" class="val">--</span></div>
+            <div class="card"><span class="label">CORE_TRANSITION_DENSITY</span><span id="dens" class="val">--</span></div>
+        </div>
+
+        <div id="radiographFrame">
+            <div style="position:absolute; top:10px; left:10px; font-size:0.6rem; opacity:0.5;">INTERNAL_STRUCTURAL_RADIOGRAPH</div>
+            <canvas id="cutawayCanvas"></canvas>
+        </div>
+
+        <div class="assay">
+            <p id="para1"></p>
+            <p id="para2"></p>
+            
+            <div class="btn-group">
+                <button class="nav-btn primary" onclick="showView('catalog')">BACK TO CATALOG</button>
+                <button class="nav-btn secondary" onclick="showView('home')">TERMINAL HOME</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const ITEM_COUNT = 1300000;
+    const ITEM_HEIGHT = 50;
+    const VIEW_COUNT = 25;
+
+    function showView(id) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(id + '-view').classList.add('active');
+    }
+
+    function openCatalog() {
+        showView('catalog');
+        renderVirtual();
+    }
+
+    // High-performance virtual renderer for 1.3 million items
+    function renderVirtual() {
+        const viewport = document.getElementById('viewport');
+        const sink = document.getElementById('content-sink');
+        const term = document.getElementById('search-box').value.toUpperCase();
+        
+        const startIdx = Math.floor(viewport.scrollTop / ITEM_HEIGHT);
+        const endIdx = startIdx + VIEW_COUNT;
+        
+        sink.style.transform = `translateY(${startIdx * ITEM_HEIGHT}px)`;
+        
+        let html = '';
+        for (let i = startIdx; i < endIdx && i < ITEM_COUNT; i++) {
+            const name = i < 6 ? ["Ceres", "Pallas", "Vesta", "Hygiea", "Bennu", "Psyche"][i] : `Target_[A-${100000 + i}]`;
+            const h = (14 + Math.sin(i) * 6).toFixed(2);
+            
+            if (!term || name.toUpperCase().includes(term)) {
+                html += `
+                <div class="ast-item" onclick="analyze('${name}', ${h})">
+                    <span>${name}</span>
+                    <span style="color:var(--neon); font-size:0.7rem;">MAG_H: ${h}</span>
+                </div>`;
+            }
+        }
+        sink.innerHTML = html;
+    }
+
+    function analyze(name, h) {
+        showView('analysis');
+        document.getElementById('target-name').innerText = name;
+        
+        // Data Math
+        const z = (14.5 * (17.5 / h)).toFixed(2);
+        const rho = h < 16 ? "2.71 g/cm³" : "1.39 g/cm³";
+        
+        document.getElementById('thick').innerText = z + "m";
+        document.getElementById('dens').innerText = rho;
+        
+        // 2-Paragraph Essay Restoration
+        document.getElementById('para1').innerHTML = `Geophysical inversion for <b>${name}</b> indicates a primary stratigraphic boundary at a depth of <b>${z} meters</b>. This transition represents the gardening depth where micro-meteoroid impacts have homogenized the surface material into loosely consolidated, porous regolith.`;
+        document.getElementById('para2').innerHTML = `The core transition density of <b>${rho}</b> is consistent with the Internal Structural Radiograph model. This suggests a differentiated interior stable against solar thermal flux, as visualized in the stratigraphic cutaway below.`;
+
+        renderRadiograph(z, rho);
+    }
+
+    function renderRadiograph(z, rho) {
+        const canvas = document.getElementById('cutawayCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 600; canvas.height = 300;
+        
+        // Background
+        ctx.fillStyle = "#0b0f1a"; 
+        ctx.fillRect(0,0,600,300);
+        
+        // Subsurface Arc (Diagram logic)
+        ctx.beginPath();
+        ctx.arc(300, 280, 220, Math.PI, 0);
+        ctx.strokeStyle = "rgba(0, 242, 255, 0.3)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Core Transition Ellipse
+        ctx.beginPath();
+        ctx.ellipse(300, 180, 220, 50, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = "#00f2ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        
+        // Core Shading
+        ctx.fillStyle = "rgba(0, 242, 255, 0.05)";
+        ctx.fill();
+
+        // Callouts
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "10px 'JetBrains Mono'";
+        ctx.fillText(`STRATA_01 (REGOLITH): ${z}m`, 20, 40);
+        ctx.fillText(`STRATA_02 (CORE): ${rho}`, 380, 240);
+        
+        // Line pointers
+        ctx.beginPath();
+        ctx.moveTo(150, 45); ctx.lineTo(250, 140);
+        ctx.moveTo(400, 225); ctx.lineTo(350, 190);
+        ctx.strokeStyle = "rgba(255,255,255,0.3)";
+        ctx.stroke();
+    }
+</script>
+</body>
+</html>
